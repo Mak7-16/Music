@@ -3,11 +3,13 @@ const config = require('./config');
 const { registerStartHandlers } = require('./handlers/start');
 const { registerMusicHandlers } = require('./handlers/music');
 const { registerCallbackHandlers } = require('./handlers/callbacks');
+const { registerPianoHandlers } = require('./handlers/piano');
 
 const bot = new Telegraf(config.token);
 
 registerStartHandlers(bot);
 registerMusicHandlers(bot);
+registerPianoHandlers(bot);
 registerCallbackHandlers(bot);
 
 bot.catch((err, ctx) => {

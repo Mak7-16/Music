@@ -5,6 +5,10 @@ const { extractVideoId } = require('./youtube');
 function mainMenu() {
   return Markup.inlineKeyboard([
     [
+      Markup.button.callback('🎹 Піаніно', 'menu:piano'),
+      Markup.button.callback('📚 Навчання', 'menu:learn'),
+    ],
+    [
       Markup.button.callback('🔍 Пошук', 'menu:search'),
       Markup.button.callback('📋 Черга', 'menu:queue'),
     ],

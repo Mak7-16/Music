@@ -1,6 +1,7 @@
 const music = require('../services/music');
 const queue = require('../services/queue');
 const session = require('../services/session');
+const pianoSession = require('../services/pianoSession');
 const { trackLine, escapeHtml } = require('../utils/format');
 const { searchResultsKeyboard, mainMenu } = require('../utils/keyboards');
 const { queueText } = require('../texts');
@@ -142,6 +143,21 @@ function registerMusicHandlers(bot) {
 
   bot.on('text', async (ctx) => {
     if (ctx.message.text.startsWith('/')) return;
+
+    if (pianoSession.isActive(ctx.chat.id)) {
+      const t = ctx.message.text.trim().toLowerCase();
+      if (t === 'вийти' || t === 'exit' || t === 'стоп') {
+        pianoSession.deactivate(ctx.chat.id);
+        await ctx.reply('🎹 Вийшов з піаніно. /music — музика з YouTube', mainMenu());
+        return;
+      }
+      await ctx.reply(
+        '🎹 <b>Режим піаніно активний</b>\nКористуйся клавішами під повідомленням.\n\n/piano — клавіатура · /learn — уроки · /music — YouTube',
+        { parse_mode: 'HTML' }
+      );
+      return;
+    }
+
     await handleQuery(ctx, ctx.message.text);
   });
 }
