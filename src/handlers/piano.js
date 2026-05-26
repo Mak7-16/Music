@@ -7,7 +7,7 @@ const {
   lessonCompleteKeyboard,
 } = require('../piano/keyboards');
 const { getLesson } = require('../piano/lessons');
-const { wavForNote } = require('../piano/synth');
+const { wavForNote, wavFromRecording } = require('../piano/synth');
 const { labelUa } = require('../piano/notes');
 const { escapeHtml } = require('../utils/format');
 const { mainMenu } = require('../utils/keyboards');
@@ -28,7 +28,7 @@ async function showPiano(ctx, edit = false) {
   pianoSession.activate(chatId);
   const state = pianoSession.get(chatId);
   const text = pianoScreen(state);
-  const keyboard = pianoKeyboard(state.octave, { sound: state.sound });
+  const keyboard = pianoKeyboard(state.octave, state);
 
   if (edit && state.uiMessageId) {
     try {
@@ -76,6 +76,15 @@ async function handleKeyPress(ctx, noteId) {
   }
 
   await ctx.answerCbQuery(keyFeedback(noteId));
+
+  if (state.mode === 'free' && state.recording) {
+    const added = pianoSession.addRecordedNote(chatId, noteId);
+    if (!added && state.take.length >= 48) {
+      await ctx.reply('⏹ Ліміт запису (48 нот). Натисни «Стоп» і прослухай.');
+    }
+    await showPiano(ctx, true);
+    return;
+  }
 
   if (state.sound && state.mode !== 'lesson') {
     try {
@@ -174,8 +183,68 @@ function registerPianoHandlers(bot) {
 
   bot.action('pt:clear', async (ctx) => {
     pianoSession.clearHistory(ctx.chat.id);
-    await ctx.answerCbQuery('Мелодію очищено');
+    await ctx.answerCbQuery('Запис і ноти очищено');
     await showPiano(ctx, true);
+  });
+
+  bot.action('pt:rec', async (ctx) => {
+    const chatId = ctx.chat.id;
+    const state = pianoSession.get(chatId);
+    if (state.mode !== 'free') {
+      await ctx.answerCbQuery('Запис лише у вільній грі', { show_alert: true });
+      return;
+    }
+
+    if (state.recording) {
+      const count = pianoSession.stopRecording(chatId);
+      await ctx.answerCbQuery(count ? `💾 Збережено: ${count} нот` : 'Запис порожній');
+      if (count > 0) {
+        await ctx.reply(
+          `💾 <b>Запис готовий</b> — ${count} нот.\nНатисни <b>▶️ Слухати</b>, щоб прослухати мелодію.`,
+          { parse_mode: 'HTML' }
+        );
+      }
+    } else {
+      pianoSession.startRecording(chatId);
+      await ctx.answerCbQuery('⏺ Запис розпочато — грай!');
+    }
+    await showPiano(ctx, true);
+  });
+
+  bot.action('pt:play', async (ctx) => {
+    const chatId = ctx.chat.id;
+    const state = pianoSession.get(chatId);
+    const rec = state.savedRecording;
+
+    if (!rec.length) {
+      await ctx.answerCbQuery('Спочатку зроби запис (⏺ Запис)', { show_alert: true });
+      return;
+    }
+
+    await ctx.answerCbQuery('▶️ Програю запис…');
+
+    try {
+      const buffer = wavFromRecording(rec);
+      if (!buffer) {
+        await ctx.reply('❌ Не вдалося зібрати мелодію.');
+        return;
+      }
+      const duration = Math.ceil(
+        (rec[rec.length - 1].t + 500) / 1000
+      );
+      await ctx.replyWithAudio(
+        { source: buffer, filename: 'my-recording.wav' },
+        {
+          title: 'Мій запис',
+          performer: 'FSFF Piano',
+          duration: Math.max(1, duration),
+          ...mainMenu(),
+        }
+      );
+    } catch (err) {
+      console.error('playback:', err);
+      await ctx.reply('❌ Помилка відтворення запису.');
+    }
   });
 
   bot.action('learn:menu', async (ctx) => {

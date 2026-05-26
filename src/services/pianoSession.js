@@ -1,5 +1,7 @@
 /** @typedef {'free'|'lesson'} PianoMode */
 
+/** @typedef {{ noteId: string, t: number }} RecordedNote */
+
 /**
  * @typedef {object} PianoState
  * @property {boolean} active
@@ -10,8 +12,14 @@
  * @property {string[]} history
  * @property {string|null} lessonId
  * @property {number} step
+ * @property {boolean} recording
+ * @property {number|null} recordingStartedAt
+ * @property {RecordedNote[]} take
+ * @property {RecordedNote[]} savedRecording
  * @property {{ lessonsDone: number, streak: number, sessions: number }} stats
  */
+
+const MAX_RECORD_NOTES = 48;
 
 const DEFAULT_STATE = () => ({
   active: false,
@@ -22,6 +30,10 @@ const DEFAULT_STATE = () => ({
   history: [],
   lessonId: null,
   step: 0,
+  recording: false,
+  recordingStartedAt: null,
+  take: [],
+  savedRecording: [],
   stats: { lessonsDone: 0, streak: 0, sessions: 0 },
 });
 
@@ -65,6 +77,9 @@ class PianoSessionStore {
     s.lessonId = null;
     s.step = 0;
     s.uiMessageId = null;
+    s.recording = false;
+    s.recordingStartedAt = null;
+    s.take = [];
   }
 
   /**
@@ -78,6 +93,7 @@ class PianoSessionStore {
     s.lessonId = lessonId;
     s.step = 0;
     s.history = [];
+    this.stopRecording(chatId);
   }
 
   /** @param {number} chatId @param {number} octave */
@@ -95,7 +111,12 @@ class PianoSessionStore {
 
   /** @param {number} chatId */
   clearHistory(chatId) {
-    this.get(chatId).history = [];
+    const s = this.get(chatId);
+    s.history = [];
+    s.take = [];
+    s.savedRecording = [];
+    s.recording = false;
+    s.recordingStartedAt = null;
   }
 
   /**
@@ -105,7 +126,56 @@ class PianoSessionStore {
   pushHistory(chatId, noteId) {
     const s = this.get(chatId);
     s.history.push(noteId);
-    if (s.history.length > 16) s.history.shift();
+    if (s.history.length > 24) s.history.shift();
+  }
+
+  /** @param {number} chatId */
+  startRecording(chatId) {
+    const s = this.get(chatId);
+    s.recording = true;
+    s.recordingStartedAt = Date.now();
+    s.take = [];
+  }
+
+  /** @param {number} chatId */
+  stopRecording(chatId) {
+    const s = this.get(chatId);
+    s.recording = false;
+    s.recordingStartedAt = null;
+    if (s.take.length > 0) {
+      s.savedRecording = [...s.take];
+    }
+    return s.savedRecording.length;
+  }
+
+  /**
+   * @param {number} chatId
+   * @returns {boolean}
+   */
+  toggleRecording(chatId) {
+    const s = this.get(chatId);
+    if (s.recording) {
+      this.stopRecording(chatId);
+      return false;
+    }
+    this.startRecording(chatId);
+    return true;
+  }
+
+  /**
+   * @param {number} chatId
+   * @param {string} noteId
+   */
+  addRecordedNote(chatId, noteId) {
+    const s = this.get(chatId);
+    if (!s.recording || !s.recordingStartedAt) return false;
+    if (s.take.length >= MAX_RECORD_NOTES) return false;
+
+    const t = Date.now() - s.recordingStartedAt;
+    s.take.push({ noteId, t });
+    s.history.push(noteId);
+    if (s.history.length > 24) s.history.shift();
+    return true;
   }
 
   /** @param {number} chatId */

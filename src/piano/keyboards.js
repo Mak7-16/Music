@@ -4,9 +4,9 @@ const { LESSONS } = require('./lessons');
 
 /**
  * @param {number} octave
- * @param {{ sound: boolean }} opts
+ * @param {import('../services/pianoSession').PianoState} state
  */
-function pianoKeyboard(octave, opts = { sound: true }) {
+function pianoKeyboard(octave, state) {
   const o = octave;
   const blackRow = BLACK_KEYS.map((n) => {
     const label = n.replace('s', '♯');
@@ -17,7 +17,17 @@ function pianoKeyboard(octave, opts = { sound: true }) {
     Markup.button.callback(n, `pk:${noteId(n, o)}`)
   );
 
-  return Markup.inlineKeyboard([
+  const isFree = state.mode === 'free';
+  const recBtn = state.recording
+    ? Markup.button.callback(`⏹ Стоп (${state.take.length})`, 'pt:rec')
+    : Markup.button.callback('⏺ Запис', 'pt:rec');
+
+  const playLabel =
+    state.savedRecording.length > 0
+      ? `▶️ Слухати (${state.savedRecording.length})`
+      : '▶️ Слухати';
+
+  const rows = [
     blackRow,
     whiteRow,
     [
@@ -25,16 +35,25 @@ function pianoKeyboard(octave, opts = { sound: true }) {
       Markup.button.callback(`Октава ${o}`, `po:${o}`),
       Markup.button.callback('▶', `po:${o + 1}`),
     ],
+  ];
+
+  if (isFree) {
+    rows.push([recBtn, Markup.button.callback(playLabel, 'pt:play')]);
+  }
+
+  rows.push(
     [
       Markup.button.callback('📚 Навчання', 'learn:menu'),
-      Markup.button.callback(opts.sound ? '🔊 Звук' : '🔇 Звук', 'pt:sound'),
+      Markup.button.callback(state.sound ? '🔊 Звук' : '🔇 Звук', 'pt:sound'),
       Markup.button.callback('🗑 Очистити', 'pt:clear'),
     ],
     [
       Markup.button.callback('🎵 Музика', 'menu:main'),
       Markup.button.callback('❌ Вийти', 'pt:exit'),
-    ],
-  ]);
+    ]
+  );
+
+  return Markup.inlineKeyboard(rows);
 }
 
 function learnMenuKeyboard() {

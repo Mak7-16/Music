@@ -21,9 +21,22 @@ function pianoScreen(state) {
       lines.push('', `<i>💡 ${escapeHtml(lesson.hint)}</i>`);
     }
   } else {
-    lines.push('<i>Грай вільно або обери «📚 Навчання»</i>');
+    if (state.recording) {
+      lines.push(`<b>⏺ ЗАПИС</b> — грай клавішами (${state.take.length} нот)`);
+      lines.push('<i>Натисни «⏹ Стоп», потім «▶️ Слухати»</i>');
+    } else {
+      lines.push('<i>Вільна гра · ⏺ Запис → грай → ⏹ → ▶️ Слухати</i>');
+    }
     if (state.history.length > 0) {
-      lines.push('', `♪ <b>Мелодія:</b> ${state.history.map(labelShort).join(' → ')}`);
+      const preview = state.history.map(labelShort).join(' → ');
+      const tail = state.history.length > 12 ? '…' : '';
+      lines.push('', `♪ <b>Ноти:</b> ${preview}${tail}`);
+    }
+    if (!state.recording && state.savedRecording.length > 0) {
+      lines.push(
+        '',
+        `💾 <b>Запис:</b> ${state.savedRecording.length} нот — натисни «▶️ Слухати»`
+      );
     }
   }
 
