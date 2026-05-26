@@ -1,0 +1,20 @@
+{
+  "name": "fsff-music-bot",
+  "version": "1.0.0",
+  "description": "Telegram-бот музикант: пошук і відтворення з YouTube, черга, керування з кнопок",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js",
+    "dev": "node --watch bot.js",
+    "test:play": "node scripts/test-play.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "telegraf": "^4.16.3",
+    "youtube-dl-exec": "^3.1.7",
+    "yt-search": "^2.13.1"
+  }
+}
