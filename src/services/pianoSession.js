@@ -8,6 +8,7 @@
  * @property {PianoMode} mode
  * @property {number} octave
  * @property {boolean} sound
+ * @property {string} instrument
  * @property {number|null} uiMessageId
  * @property {string[]} history
  * @property {string|null} lessonId
@@ -26,6 +27,7 @@ const DEFAULT_STATE = () => ({
   mode: 'free',
   octave: 4,
   sound: true,
+  instrument: 'piano',
   uiMessageId: null,
   history: [],
   lessonId: null,
@@ -107,6 +109,27 @@ class PianoSessionStore {
     const s = this.get(chatId);
     s.sound = !s.sound;
     return s.sound;
+  }
+
+  /** @param {number} chatId @param {string} instrumentId */
+  setInstrument(chatId, instrumentId) {
+    this.get(chatId).instrument = instrumentId;
+  }
+
+  /** @param {number} chatId */
+  cycleInstrument(chatId) {
+    const { nextInstrument } = require('../piano/instruments');
+    const s = this.get(chatId);
+    s.instrument = nextInstrument(s.instrument);
+    return s.instrument;
+  }
+
+  /** @param {number} chatId */
+  cycleInstrumentPrev(chatId) {
+    const { prevInstrument } = require('../piano/instruments');
+    const s = this.get(chatId);
+    s.instrument = prevInstrument(s.instrument);
+    return s.instrument;
   }
 
   /** @param {number} chatId */

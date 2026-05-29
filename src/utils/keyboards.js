@@ -6,16 +6,30 @@ function mainMenu() {
   return Markup.inlineKeyboard([
     [
       Markup.button.callback('🎹 Піаніно', 'menu:piano'),
+      Markup.button.callback('📖 Опитування', 'menu:quiz'),
+    ],
+    [
       Markup.button.callback('📚 Навчання', 'menu:learn'),
+      Markup.button.callback('🎯 Ігри', 'menu:game'),
     ],
     [
       Markup.button.callback('🔍 Пошук', 'menu:search'),
       Markup.button.callback('📋 Черга', 'menu:queue'),
     ],
     [
-      Markup.button.callback('⏭ Пропустити', 'ctrl:skip'),
-      Markup.button.callback('⏹ Стоп', 'ctrl:stop'),
+      Markup.button.callback('😀 Емодзі', 'ge:menu'),
+      Markup.button.callback('🔥 Хіти', 'menu:hits'),
+      Markup.button.callback('🎭 Настрій', 'menu:mood'),
     ],
+    [
+      Markup.button.callback('🎲 Рулетка', 'menu:roulette'),
+      Markup.button.callback('🥁 Метроном', 'metro:menu'),
+    ],
+    [
+      Markup.button.callback('🎸 Інструмент', 'pt:inst'),
+      Markup.button.callback('⏭ Пропустити', 'ctrl:skip'),
+    ],
+    [Markup.button.callback('⏹ Стоп', 'ctrl:stop')],
     [Markup.button.callback('❓ Допомога', 'menu:help')],
   ]);
 }

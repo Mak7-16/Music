@@ -66,9 +66,11 @@ function withinDurationLimit(seconds) {
 
 /**
  * @param {string} query
+ * @param {{ limit?: number }} [opts]
  * @returns {Promise<PlainTrack[]>}
  */
-async function searchTracks(query) {
+async function searchTracks(query, opts = {}) {
+  const limit = Math.min(20, Math.max(3, opts.limit ?? config.searchLimit));
   let tracks = [];
   try {
     tracks = await searchWithYtSearch(query);
@@ -80,7 +82,7 @@ async function searchTracks(query) {
   }
   return tracks
     .filter((t) => t.videoId && withinDurationLimit(t.durationInSec))
-    .slice(0, config.searchLimit);
+    .slice(0, limit);
 }
 
 /**

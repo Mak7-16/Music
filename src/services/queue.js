@@ -1,5 +1,6 @@
 const fs = require('fs');
 const { downloadAudio } = require('./music');
+const playHistory = require('./playHistory');
 const { formatDuration, escapeHtml } = require('../utils/format');
 const { playerControls } = require('../utils/keyboards');
 
@@ -50,6 +51,21 @@ class MusicQueue {
    */
   async enqueue(chatId, track, ctx) {
     const state = this.get(chatId);
+
+    const dupId = track.videoId;
+    if (
+      dupId &&
+      (state.current?.videoId === dupId ||
+        state.items.some((t) => t.videoId === dupId))
+    ) {
+      await ctx.reply(
+        `🔁 <b>${escapeHtml(track.title)}</b> вже в черзі — пропускаю повтор.`,
+        { parse_mode: 'HTML', ...playerControls() }
+      );
+      return;
+    }
+
+    if (dupId) playHistory.remember(chatId, dupId);
     state.items.push(track);
     state.lastCtx = ctx;
 

@@ -5,9 +5,14 @@ const {
   learnMenuKeyboard,
   lessonControls,
   lessonCompleteKeyboard,
+  instrumentKeyboard,
+  hitsKeyboard,
+  metronomeKeyboard,
 } = require('../piano/keyboards');
 const { getLesson } = require('../piano/lessons');
-const { wavForNote, wavFromRecording } = require('../piano/synth');
+const { getInstrument } = require('../piano/instruments');
+const { getPreset } = require('../piano/presets');
+const { wavForNote, wavFromRecording, wavFromMelody, wavMetronome } = require('../piano/synth');
 const { labelUa } = require('../piano/notes');
 const { escapeHtml } = require('../utils/format');
 const { mainMenu } = require('../utils/keyboards');
@@ -75,7 +80,7 @@ async function handleKeyPress(ctx, noteId) {
     pianoSession.activate(chatId);
   }
 
-  await ctx.answerCbQuery(keyFeedback(noteId));
+  await ctx.answerCbQuery(keyFeedback(noteId, state.instrument));
 
   if (state.mode === 'free' && state.recording) {
     const added = pianoSession.addRecordedNote(chatId, noteId);
@@ -88,12 +93,13 @@ async function handleKeyPress(ctx, noteId) {
 
   if (state.sound && state.mode !== 'lesson') {
     try {
-      const buffer = wavForNote(noteId);
+      const inst = getInstrument(state.instrument);
+      const buffer = wavForNote(noteId, undefined, state.instrument);
       await ctx.replyWithAudio(
         { source: buffer, filename: `${noteId}.wav` },
         {
           title: labelUa(noteId),
-          performer: 'FSFF Piano',
+          performer: `FSFF ${inst.label}`,
           duration: 1,
           disable_notification: true,
         }
@@ -111,7 +117,7 @@ async function handleKeyPress(ctx, noteId) {
     if (noteId === expected) {
       if (state.sound) {
         try {
-          const buffer = wavForNote(noteId);
+          const buffer = wavForNote(noteId, undefined, state.instrument);
           await ctx.replyWithAudio(
             { source: buffer, filename: `${noteId}.wav` },
             { title: labelUa(noteId), duration: 1, disable_notification: true }
@@ -181,6 +187,161 @@ function registerPianoHandlers(bot) {
     await showPiano(ctx, true);
   });
 
+  bot.action('pt:inst', async (ctx) => {
+    await ctx.answerCbQuery();
+    const state = pianoSession.get(ctx.chat.id);
+    const text = '🎸 <b>Обери інструмент</b>\n\nКожен має свій тембр — гітара, синт, струни, барабани та інші:';
+    try {
+      await ctx.editMessageText(text, {
+        parse_mode: 'HTML',
+        ...instrumentKeyboard(state.instrument),
+      });
+    } catch {
+      await ctx.reply(text, { parse_mode: 'HTML', ...instrumentKeyboard(state.instrument) });
+    }
+  });
+
+  bot.action(/^pi:([\w_]+)$/, async (ctx) => {
+    const id = ctx.match[1];
+    const inst = getInstrument(id);
+    pianoSession.setInstrument(ctx.chat.id, id);
+    await ctx.answerCbQuery(`${inst.emoji} ${inst.label}`);
+    await showPiano(ctx, Boolean(ctx.callbackQuery.message));
+  });
+
+  bot.action('pt:inst-next', async (ctx) => {
+    const id = pianoSession.cycleInstrument(ctx.chat.id);
+    const inst = getInstrument(id);
+    await ctx.answerCbQuery(`${inst.emoji} ${inst.label}`);
+    await showPiano(ctx, true);
+  });
+
+  bot.action('pt:inst-prev', async (ctx) => {
+    const id = pianoSession.cycleInstrumentPrev(ctx.chat.id);
+    const inst = getInstrument(id);
+    await ctx.answerCbQuery(`${inst.emoji} ${inst.label}`);
+    await showPiano(ctx, true);
+  });
+
+  bot.command('instrument', async (ctx) => {
+    pianoSession.activate(ctx.chat.id);
+    const state = pianoSession.get(ctx.chat.id);
+    await ctx.reply('🎸 <b>Обери інструмент</b>\n\n◀ ▶ на клавіатурі — швидка зміна', {
+      parse_mode: 'HTML',
+      ...instrumentKeyboard(state.instrument),
+    });
+  });
+
+  bot.command('inst', async (ctx) => {
+    pianoSession.activate(ctx.chat.id);
+    const state = pianoSession.get(ctx.chat.id);
+    await ctx.reply('🎸 <b>Обери інструмент</b>\n\n◀ ▶ на клавіатурі — швидка зміна', {
+      parse_mode: 'HTML',
+      ...instrumentKeyboard(state.instrument),
+    });
+  });
+
+  bot.command('hits', async (ctx) => {
+    await ctx.reply(
+      '🔥 <b>Популярні хіти</b>\n\nОбери мелодію — бот програє її обраним інструментом:',
+      { parse_mode: 'HTML', ...hitsKeyboard() }
+    );
+  });
+
+  bot.action('hits:menu', async (ctx) => {
+    await ctx.answerCbQuery();
+    const text = '🔥 <b>Популярні хіти</b>\n\nBaby Shark, Harry Potter, Believer, Ой у лузі та інші:';
+    try {
+      await ctx.editMessageText(text, { parse_mode: 'HTML', ...hitsKeyboard() });
+    } catch {
+      await ctx.reply(text, { parse_mode: 'HTML', ...hitsKeyboard() });
+    }
+  });
+
+  bot.action(/^hit:play:([\w_]+)$/, async (ctx) => {
+    const preset = getPreset(ctx.match[1]);
+    if (!preset) {
+      await ctx.answerCbQuery('Хіт не знайдено');
+      return;
+    }
+
+    await ctx.answerCbQuery(`▶️ ${preset.title}`);
+
+    try {
+      const userInst = pianoSession.get(ctx.chat.id).instrument;
+      const instId = userInst && userInst !== 'drums' ? userInst : preset.instrument;
+      const inst = getInstrument(instId);
+      const buffer = wavFromMelody(preset.steps, { instrument: instId });
+      const duration = Math.ceil((preset.steps.length * 480 + 500) / 1000);
+
+      await ctx.replyWithAudio(
+        { source: buffer, filename: `${preset.id}.wav` },
+        {
+          title: preset.title,
+          performer: `FSFF ${inst.label}`,
+          duration: Math.max(2, duration),
+          caption: `${preset.emoji} <b>${escapeHtml(preset.title)}</b> · <i>${escapeHtml(preset.tag)}</i>`,
+          parse_mode: 'HTML',
+          ...hitsKeyboard(),
+        }
+      );
+    } catch (err) {
+      console.error('hit play:', err);
+      await ctx.reply('❌ Не вдалося програти хіт.');
+    }
+  });
+
+  bot.command('metronome', async (ctx) => {
+    await ctx.reply(
+      '🥁 <b>Метроном</b>\n\nОбери темп (BPM) — отримаєш аудіо з ритмом для гри:',
+      { parse_mode: 'HTML', ...metronomeKeyboard() }
+    );
+  });
+
+  bot.action('metro:menu', async (ctx) => {
+    await ctx.answerCbQuery();
+    const text = '🥁 <b>Метроном</b>\n\nОбери темп (BPM):';
+    try {
+      await ctx.editMessageText(text, { parse_mode: 'HTML', ...metronomeKeyboard() });
+    } catch {
+      await ctx.reply(text, { parse_mode: 'HTML', ...metronomeKeyboard() });
+    }
+  });
+
+  bot.action(/^metro:(\d+)$/, async (ctx) => {
+    const bpm = Number(ctx.match[1]);
+    await ctx.answerCbQuery(`🥁 ${bpm} BPM`);
+
+    try {
+      const buffer = wavMetronome(bpm);
+      const duration = Math.ceil((16 * 60) / bpm + 1);
+      await ctx.replyWithAudio(
+        { source: buffer, filename: `metro-${bpm}.wav` },
+        {
+          title: `Метроном ${bpm}`,
+          performer: 'FSFF Beat',
+          duration: Math.max(4, duration),
+          caption: `🥁 <b>${bpm} BPM</b> · 16 ударів (4 такти)\n<i>Грай у такт!</i>`,
+          parse_mode: 'HTML',
+          ...metronomeKeyboard(),
+        }
+      );
+    } catch (err) {
+      console.error('metronome:', err);
+      await ctx.reply('❌ Помилка метронома.');
+    }
+  });
+
+  bot.action('menu:hits', async (ctx) => {
+    await ctx.answerCbQuery();
+    const text = '🔥 <b>Популярні хіти</b>\n\nОбери мелодію:';
+    try {
+      await ctx.editMessageText(text, { parse_mode: 'HTML', ...hitsKeyboard() });
+    } catch {
+      await ctx.reply(text, { parse_mode: 'HTML', ...hitsKeyboard() });
+    }
+  });
+
   bot.action('pt:clear', async (ctx) => {
     pianoSession.clearHistory(ctx.chat.id);
     await ctx.answerCbQuery('Запис і ноти очищено');
@@ -224,7 +385,8 @@ function registerPianoHandlers(bot) {
     await ctx.answerCbQuery('▶️ Програю запис…');
 
     try {
-      const buffer = wavFromRecording(rec);
+      const inst = getInstrument(state.instrument);
+      const buffer = wavFromRecording(rec, state.instrument);
       if (!buffer) {
         await ctx.reply('❌ Не вдалося зібрати мелодію.');
         return;
@@ -236,7 +398,7 @@ function registerPianoHandlers(bot) {
         { source: buffer, filename: 'my-recording.wav' },
         {
           title: 'Мій запис',
-          performer: 'FSFF Piano',
+          performer: `FSFF ${inst.label}`,
           duration: Math.max(1, duration),
           ...mainMenu(),
         }

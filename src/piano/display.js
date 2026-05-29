@@ -1,16 +1,23 @@
 const { escapeHtml } = require('../utils/format');
 const { labelUa, labelShort } = require('./notes');
 const { getLesson } = require('./lessons');
+const { getInstrument } = require('./instruments');
 
 /**
  * @param {import('../services/pianoSession').PianoState} state
  */
 function pianoScreen(state) {
+  const inst = getInstrument(state.instrument);
   const lines = [
     '🎹 <b>Віртуальне піаніно</b>',
-    `Октава: <b>${state.octave}</b> · Звук: ${state.sound ? '🔊 увімк.' : '🔇 вимк.'}`,
+    `Інструмент: ${inst.emoji} <b>${inst.label}</b> · Октава: <b>${state.octave}</b>`,
+    `Звук: ${state.sound ? '🔊 увімк.' : '🔇 вимк.'}`,
     '',
   ];
+
+  if (state.instrument === 'drums') {
+    lines.push('<i>🥁 Режим барабанів: C=бас · D=малі · E=хай-хет · F=клап · G=том · A=хет · B=crash</i>', '');
+  }
 
   if (state.mode === 'lesson' && state.lessonId) {
     const lesson = getLesson(state.lessonId);
@@ -66,7 +73,12 @@ function progressLine(state, steps) {
 /**
  * @param {string} noteId
  */
-function keyFeedback(noteId) {
+function keyFeedback(noteId, instrumentId = 'piano') {
+  if (instrumentId === 'drums') {
+    const note = noteId.match(/^([A-G]s?)/)?.[1]?.replace('s', '') || 'C';
+    const names = { C: 'Бас', D: 'Малі', E: 'Хай-хет', F: 'Клап', G: 'Том', A: 'Хет', B: 'Crash' };
+    return `🥁 ${names[note] || note}`;
+  }
   return `♪ ${labelUa(noteId)}`;
 }
 
